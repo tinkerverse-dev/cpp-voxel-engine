@@ -1,0 +1,21 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  test:
+    name: Build, Test, and Sanitize (cpp-voxel-engine)
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        cxx: [g++, clang++]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and run tests
+        run: make CXX=${{ matrix.cxx }} clean all test
+      - name: Run ASan and UBSan
+        run: make CXX=${{ matrix.cxx }} clean sanitize
