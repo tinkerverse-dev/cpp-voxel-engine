@@ -52,7 +52,8 @@ struct MaskCell {
     }
 };
 
-uint8_t sample_ao(const Chunk& chunk, const int pos[3], int d, int u, int v, int su, int sv) {
+template <typename SolidFn>
+uint8_t sample_ao(const SolidFn& is_solid_fn, const int pos[3], int u, int v, int su, int sv) {
     int p1[3] = {pos[0], pos[1], pos[2]};
     int p2[3] = {pos[0], pos[1], pos[2]};
     int pc[3] = {pos[0], pos[1], pos[2]};
@@ -60,15 +61,13 @@ uint8_t sample_ao(const Chunk& chunk, const int pos[3], int d, int u, int v, int
     p2[v] += sv;
     pc[u] += su;
     pc[v] += sv;
-    (void)d;
-    return vertex_ao(chunk.is_solid(p1[0], p1[1], p1[2]),
-                     chunk.is_solid(p2[0], p2[1], p2[2]),
-                     chunk.is_solid(pc[0], pc[1], pc[2]));
+    return vertex_ao(is_solid_fn(p1[0], p1[1], p1[2]),
+                     is_solid_fn(p2[0], p2[1], p2[2]),
+                     is_solid_fn(pc[0], pc[1], pc[2]));
 }
 
-}  // namespace
-
-std::vector<Quad> greedy_mesh_chunk(const Chunk& chunk, int ox, int oy, int oz) {
+template <typename SolidFn>
+std::vector<Quad> greedy_mesh_impl(const Chunk& chunk, int ox, int oy, int oz, const SolidFn& is_solid_fn) {
     std::vector<Quad> quads;
     for (int d = 0; d < 3; d++) {
         int u = (d + 1) % 3;
@@ -91,16 +90,16 @@ std::vector<Quad> greedy_mesh_chunk(const Chunk& chunk, int ox, int oy, int oz) 
                         }
                         int n[3] = {p[0], p[1], p[2]};
                         n[d] += dir_sign;
-                        if (chunk.is_solid(n[0], n[1], n[2])) {
+                        if (is_solid_fn(n[0], n[1], n[2])) {
                             continue;
                         }
                         MaskCell cell;
                         cell.valid = true;
                         cell.block = bt;
-                        cell.ao[0] = sample_ao(chunk, n, d, u, v, -1, -1);
-                        cell.ao[1] = sample_ao(chunk, n, d, u, v, 1, -1);
-                        cell.ao[2] = sample_ao(chunk, n, d, u, v, 1, 1);
-                        cell.ao[3] = sample_ao(chunk, n, d, u, v, -1, 1);
+                        cell.ao[0] = sample_ao(is_solid_fn, n, u, v, -1, -1);
+                        cell.ao[1] = sample_ao(is_solid_fn, n, u, v, 1, -1);
+                        cell.ao[2] = sample_ao(is_solid_fn, n, u, v, 1, 1);
+                        cell.ao[3] = sample_ao(is_solid_fn, n, u, v, -1, 1);
                         mask[static_cast<size_t>(j * CHUNK_SIZE + i)] = cell;
                     }
                 }
@@ -176,6 +175,23 @@ std::vector<Quad> greedy_mesh_chunk(const Chunk& chunk, int ox, int oy, int oz) 
         }
     }
     return quads;
+}
+
+}  // namespace
+
+std::vector<Quad> greedy_mesh_chunk(const Chunk& chunk, int ox, int oy, int oz) {
+    return greedy_mesh_impl(chunk, ox, oy, oz, [&chunk](int x, int y, int z) {
+        return chunk.is_solid(x, y, z);
+    });
+}
+
+std::vector<Quad> greedy_mesh_chunk_in_world(const VoxelWorld& world, const Chunk& chunk, int ox, int oy, int oz) {
+    return greedy_mesh_impl(chunk, ox, oy, oz, [&world, &chunk, ox, oy, oz](int x, int y, int z) {
+        if (x >= 0 && x < CHUNK_SIZE && y >= 0 && y < CHUNK_SIZE && z >= 0 && z < CHUNK_SIZE) {
+            return chunk.is_solid(x, y, z);
+        }
+        return world.get_block(ox + x, oy + y, oz + z) != BlockType::Air;
+    });
 }
 
 }  // namespace voxel

@@ -1,8 +1,13 @@
 #include "voxel.hpp"
 
+#include <algorithm>
+
 namespace voxel {
 
 int floor_div(int a, int b) {
+    if (b == 0) {
+        return 0;
+    }
     int q = a / b;
     int r = a % b;
     if (r != 0 && ((r < 0) != (b < 0))) {
@@ -12,6 +17,9 @@ int floor_div(int a, int b) {
 }
 
 int floor_mod(int a, int b) {
+    if (b == 0) {
+        return 0;
+    }
     int r = a % b;
     if (r < 0) {
         r += (b > 0 ? b : -b);
@@ -78,15 +86,30 @@ void VoxelWorld::generate_terrain(int min_cx, int max_cx, int min_cz, int max_cz
 }
 
 std::vector<Quad> VoxelWorld::build_world_mesh() const {
+    std::vector<ChunkCoord> keys;
+    keys.reserve(chunks_.size());
+    for (const auto& [cc, _] : chunks_) {
+        keys.push_back(cc);
+    }
+    std::sort(keys.begin(), keys.end(), [](const ChunkCoord& a, const ChunkCoord& b) {
+        if (a.x != b.x) return a.x < b.x;
+        if (a.y != b.y) return a.y < b.y;
+        return a.z < b.z;
+    });
+
     std::vector<Quad> all;
-    for (const auto& [cc, chunk] : chunks_) {
-        auto sub = greedy_mesh_chunk(chunk, cc.x * CHUNK_SIZE, cc.y * CHUNK_SIZE, cc.z * CHUNK_SIZE);
+    for (const auto& cc : keys) {
+        const auto& chunk = chunks_.at(cc);
+        auto sub = greedy_mesh_chunk_in_world(*this, chunk, cc.x * CHUNK_SIZE, cc.y * CHUNK_SIZE, cc.z * CHUNK_SIZE);
         all.insert(all.end(), sub.begin(), sub.end());
     }
     return all;
 }
 
 RayHit VoxelWorld::raycast(Vec3f origin, Vec3f dir, float max_dist) const {
+    if (dir.dot(dir) <= 1e-12f || max_dist < 0.0f) {
+        return {};
+    }
     Vec3f d = dir.normalized();
     int vx = static_cast<int>(std::floor(origin.x));
     int vy = static_cast<int>(std::floor(origin.y));

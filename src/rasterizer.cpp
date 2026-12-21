@@ -6,15 +6,28 @@
 namespace voxel {
 
 std::vector<uint8_t> Framebuffer::to_ppm_p6() const {
+    if (width <= 0 || height <= 0) {
+        return {};
+    }
+    const size_t expected = static_cast<size_t>(width) * static_cast<size_t>(height) * 3U;
+    if (rgb.size() < expected) {
+        return {};
+    }
     char hdr[64];
     int hlen = std::snprintf(hdr, sizeof(hdr), "P6\n%d %d\n255\n", width, height);
-    std::vector<uint8_t> out(static_cast<size_t>(hlen) + rgb.size());
+    if (hlen <= 0 || static_cast<size_t>(hlen) >= sizeof(hdr)) {
+        return {};
+    }
+    std::vector<uint8_t> out(static_cast<size_t>(hlen) + expected);
     std::copy(hdr, hdr + hlen, out.begin());
-    std::copy(rgb.begin(), rgb.end(), out.begin() + hlen);
+    std::copy_n(rgb.begin(), expected, out.begin() + hlen);
     return out;
 }
 
 std::string Framebuffer::to_ascii(int step_x, int step_y) const {
+    if (width <= 0 || height <= 0 || rgb.size() < static_cast<size_t>(width) * static_cast<size_t>(height) * 3U) {
+        return {};
+    }
     static constexpr const char* RAMP = " .:-=+*#%@";
     std::string out;
     int sx = std::max(1, step_x);
@@ -33,6 +46,9 @@ std::string Framebuffer::to_ascii(int step_x, int step_y) const {
 
 Framebuffer rasterize_mesh(const std::vector<Quad>& quads, Vec3f cam_pos, Vec3f look_at, int width, int height) {
     Framebuffer fb;
+    if (width <= 0 || height <= 0) {
+        return fb;
+    }
     fb.width = width;
     fb.height = height;
     fb.rgb.assign(static_cast<size_t>(width) * static_cast<size_t>(height) * 3U, 200U);
@@ -49,7 +65,8 @@ Framebuffer rasterize_mesh(const std::vector<Quad>& quads, Vec3f cam_pos, Vec3f 
     std::vector<float> zbuf(static_cast<size_t>(width) * static_cast<size_t>(height), 1e30f);
 
     Vec3f forward = (look_at - cam_pos).normalized();
-    Vec3f right = forward.cross({0.0f, 1.0f, 0.0f}).normalized();
+    Vec3f world_up = (std::fabs(forward.y) > 0.99f) ? Vec3f{1.0f, 0.0f, 0.0f} : Vec3f{0.0f, 1.0f, 0.0f};
+    Vec3f right = forward.cross(world_up).normalized();
     Vec3f up = right.cross(forward).normalized();
     float f = static_cast<float>(height) * 0.9f;
     float cx = static_cast<float>(width) * 0.5f;
@@ -94,12 +111,22 @@ Framebuffer rasterize_mesh(const std::vector<Quad>& quads, Vec3f cam_pos, Vec3f 
                 float w0 = edge(v1, v2, px, py) / area;
                 float w1 = edge(v2, v0, px, py) / area;
                 float w2 = edge(v0, v1, px, py) / area;
-                if (w0 >= 0.0f && w1 >= 0.0f && w2 >= 0.0f) {
-                    float z = w0 * v0.z + w1 * v1.z + w2 * v2.z;
+                constexpr float kEdgeEps = -1e-5f;
+                if (w0 >= kEdgeEps && w1 >= kEdgeEps && w2 >= kEdgeEps) {
+                    float cw0 = std::max(0.0f, w0);
+                    float cw1 = std::max(0.0f, w1);
+                    float cw2 = std::max(0.0f, w2);
+                    float wsum = cw0 + cw1 + cw2;
+                    if (wsum > 0.0f) {
+                        cw0 /= wsum;
+                        cw1 /= wsum;
+                        cw2 /= wsum;
+                    }
+                    float z = cw0 * v0.z + cw1 * v1.z + cw2 * v2.z;
                     size_t pidx = static_cast<size_t>(y) * static_cast<size_t>(width) + static_cast<size_t>(x);
                     if (z < zbuf[pidx]) {
                         zbuf[pidx] = z;
-                        float ao_mul = w0 * v0.ao + w1 * v1.ao + w2 * v2.ao;
+                        float ao_mul = cw0 * v0.ao + cw1 * v1.ao + cw2 * v2.ao;
                         float light = std::clamp(shade * ao_mul, 0.12f, 1.0f);
                         fb.rgb[pidx * 3U] = static_cast<uint8_t>(static_cast<float>(col.r) * light);
                         fb.rgb[pidx * 3U + 1U] = static_cast<uint8_t>(static_cast<float>(col.g) * light);

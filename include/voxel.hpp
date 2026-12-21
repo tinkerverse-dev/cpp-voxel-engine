@@ -21,6 +21,8 @@ enum class BlockType : uint8_t {
     Sand = 5
 };
 
+inline constexpr uint8_t MAX_BLOCK_TYPE = static_cast<uint8_t>(BlockType::Sand);
+
 struct Color3 {
     uint8_t r{0};
     uint8_t g{0};
@@ -88,6 +90,29 @@ public:
 
     bool is_solid(int x, int y, int z) const { return get(x, y, z) != BlockType::Air; }
 
+    std::array<uint8_t, CHUNK_VOLUME> serialize() const {
+        std::array<uint8_t, CHUNK_VOLUME> out{};
+        for (size_t i = 0U; i < static_cast<size_t>(CHUNK_VOLUME); i++) {
+            out[i] = static_cast<uint8_t>(blocks_[i]);
+        }
+        return out;
+    }
+
+    bool deserialize(const uint8_t* data, size_t len) {
+        if (data == nullptr || len != static_cast<size_t>(CHUNK_VOLUME)) {
+            return false;
+        }
+        for (size_t i = 0U; i < len; i++) {
+            if (data[i] > MAX_BLOCK_TYPE) {
+                return false;
+            }
+        }
+        for (size_t i = 0U; i < len; i++) {
+            blocks_[i] = static_cast<BlockType>(data[i]);
+        }
+        return true;
+    }
+
 private:
     std::array<BlockType, CHUNK_VOLUME> blocks_;
 };
@@ -122,6 +147,8 @@ public:
 private:
     std::unordered_map<ChunkCoord, Chunk, ChunkCoordHash> chunks_;
 };
+
+std::vector<Quad> greedy_mesh_chunk_in_world(const VoxelWorld& world, const Chunk& chunk, int ox, int oy, int oz);
 
 struct Framebuffer {
     int width{0};
