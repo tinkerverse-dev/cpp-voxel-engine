@@ -1,11 +1,12 @@
 #include "voxel.hpp"
 
 #include <algorithm>
+#include <limits>
 
 namespace voxel {
 
 int floor_div(int a, int b) {
-    if (b == 0) {
+    if (b == 0 || (a == std::numeric_limits<int>::min() && b == -1)) {
         return 0;
     }
     int q = a / b;
@@ -17,18 +18,21 @@ int floor_div(int a, int b) {
 }
 
 int floor_mod(int a, int b) {
-    if (b == 0) {
+    if (b == 0 || (a == std::numeric_limits<int>::min() && b == -1)) {
         return 0;
     }
     int r = a % b;
-    if (r < 0) {
-        r += (b > 0 ? b : -b);
+    if (r != 0 && ((r < 0) != (b < 0))) {
+        r += b;
     }
     return r;
 }
 
 void VoxelWorld::set_block(int wx, int wy, int wz, BlockType bt) {
     ChunkCoord cc{floor_div(wx, CHUNK_SIZE), floor_div(wy, CHUNK_SIZE), floor_div(wz, CHUNK_SIZE)};
+    if (bt == BlockType::Air && chunks_.find(cc) == chunks_.end()) {
+        return;
+    }
     int lx = floor_mod(wx, CHUNK_SIZE);
     int ly = floor_mod(wy, CHUNK_SIZE);
     int lz = floor_mod(wz, CHUNK_SIZE);

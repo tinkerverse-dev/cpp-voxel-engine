@@ -154,8 +154,21 @@ void test_euclidean_divmod_and_negative_world_coords() {
     CHECK(voxel::floor_div(-16, 16) == -1 && voxel::floor_mod(-16, 16) == 0);
     CHECK(voxel::floor_div(-17, 16) == -2 && voxel::floor_mod(-17, 16) == 15);
     CHECK(voxel::floor_div(5, 0) == 0 && voxel::floor_mod(5, 0) == 0);
+    // Floor-division identity q * b + r == a must hold for negative divisors as well.
+    for (int a : {-17, -5, -1, 0, 1, 5, 17}) {
+        for (int b : {-16, -3, 3, 16}) {
+            int q = voxel::floor_div(a, b);
+            int r = voxel::floor_mod(a, b);
+            CHECK(q * b + r == a);
+            if (b > 0) CHECK(r >= 0 && r < b);
+            else CHECK(r <= 0 && r > b);
+        }
+    }
 
     voxel::VoxelWorld world;
+    // Setting Air at an unallocated coordinate must not allocate an empty chunk.
+    world.set_block(100, 0, -100, voxel::BlockType::Air);
+    CHECK(world.chunk_count() == 0U);
     world.set_block(-1, 5, -17, voxel::BlockType::Wood);
     CHECK(world.get_block(-1, 5, -17) == voxel::BlockType::Wood);
     CHECK(world.place_block(-1, 6, -17, voxel::BlockType::Grass));
