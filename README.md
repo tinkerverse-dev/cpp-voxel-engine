@@ -1,5 +1,8 @@
 # cpp-voxel-engine
 
+[![CI](https://github.com/tinkerverse-dev/cpp-voxel-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/tinkerverse-dev/cpp-voxel-engine/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 A pure C++20 STL voxel world, greedy mesher, 3D DDA raycaster, and perspective software Z-buffer rasterizer. It stores `16x16x16` chunks with negative-coordinate Euclidean indexing, culls hidden faces across chunk seams, merges coplanar quads with 4-level vertex ambient occlusion, and renders `PPM` (`P6`) and ASCII frames with zero external dependencies.
 
 ## Architecture

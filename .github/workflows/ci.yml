@@ -6,6 +6,9 @@ on:
   pull_request:
     branches: [ main ]
 
+permissions:
+  contents: read
+
 jobs:
   test:
     name: Build, Test, and Sanitize (cpp-voxel-engine)
@@ -14,7 +17,7 @@ jobs:
       matrix:
         cxx: [g++, clang++]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Ensure Clang sanitizer runtime
         if: matrix.cxx == 'clang++'
         run: |
