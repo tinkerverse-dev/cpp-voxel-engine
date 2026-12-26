@@ -1,6 +1,7 @@
 name: CI
 
 on:
+  workflow_dispatch:
   push:
     branches: [ main ]
   pull_request:
@@ -9,15 +10,20 @@ on:
 permissions:
   contents: read
 
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   test:
     name: Build, Test, and Sanitize (cpp-voxel-engine)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
       matrix:
         cxx: [g++, clang++]
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Ensure Clang sanitizer runtime
         if: matrix.cxx == 'clang++'
         run: |
